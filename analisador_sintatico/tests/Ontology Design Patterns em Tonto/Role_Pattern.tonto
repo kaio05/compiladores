@@ -1,4 +1,4 @@
-package RolePatternPackage
+package Role_Pattern
 
 kind ClassName
 role Role_Name1 specializes ClassName

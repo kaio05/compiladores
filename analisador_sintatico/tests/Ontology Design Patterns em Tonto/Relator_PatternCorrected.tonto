@@ -1,0 +1,15 @@
+package RelatorPatternPackage
+
+kind ClassNameOne
+kind ClassNameTwo
+
+role Role_NameOne specializes ClassNameOne
+role Role_NameTwo specializes ClassNameTwo
+
+relator Relator_Name {
+    @mediation [1..*] -- [1..*] Role_NameOne
+    @mediation [1..*] -- [1..*] Role_NameTwo
+}
+
+@material relation Role_NameOne [1..*] -- relationName -- [1..*] Role_NameTwo 
+//"relationName" can be replaced by a specific name for the relation

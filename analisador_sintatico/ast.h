@@ -48,7 +48,7 @@ struct GensetNode : public Node {
     vector<GensetModifier> modifiers;
 
     string general;
-    vector<string>* specifics;
+    vector<string> specifics;
 };
 
 struct GensetBody {
@@ -116,7 +116,7 @@ struct ClassNode : public Node {
 
     vector<string> attributes;
 
-    vector<unique_ptr<RelationNode>> internalRelations;
+    vector<RelationNode*> internalRelations;
 };
 
 struct PackageNode : public Node {
@@ -135,11 +135,25 @@ struct ProgramNode : public Node {
 inline void showTree(ProgramNode* root) {
     cout << "\nImports:\n";
     for(PackageNode* p : root->imports) {
-        cout << p->name << '\n';
+        cout << '\t' << p->name << '\n';
     }
     cout << "\nPacote:" << root->package->name << '\n';
+    cout << "\nGensets:\n";
+    for(GensetNode* g : root->package->gensets) {
+        cout << '\t' << g->name << '\n';
+    }
+    cout << "\nRelações externas:\n";
+    for(RelationNode* e : root->package->externalRelations) {
+        cout << '\t' << e->relationName.value_or("[sem nome]") << '\n';
+    }
     cout << "\nClasses:\n";
     for(ClassNode* c : root->package->classes) {
-        cout << c->name << '\n';
+        cout << '\t' << c->name << '\n';
+        if(!c->internalRelations.empty()) {
+            cout << "\n\t\tRelações de " << c->name << ":\n";
+            for(RelationNode* i : c->internalRelations) {
+                cout << "\t\t\t" << i->targetClass << '\n';
+            }
+        }
     }
 }

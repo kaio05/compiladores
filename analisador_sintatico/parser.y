@@ -144,7 +144,7 @@ TipoErro contextoAtual = TipoErro::GENERICO;
 %type <gensetModifier> genset_modifier
 %type <gensetBody> genset_body
 
-%type <symb> datatype_name identifier enum_member opt_cardinality rel_ident opt_rel_alias import_path
+%type <symb> datatype_name identifier enum_member opt_cardinality opt_rel_alias import_path
 
 %type <integer> relation_operator
 %type <connector> rel_connector 
@@ -638,7 +638,7 @@ genset_decl:
         node->modifiers = move(*gensetMods);
 
         node->general = $3->str;
-        node->specifics = $5;
+        node->specifics = *$5;
 
         root->package->gensets.emplace_back(node);
 
@@ -675,8 +675,18 @@ genset_decl:
     }
     | genset_modifiers GENSET CLASS_NAME OPEN_BRACES genset_body CLOSE_BRACES {
 
-        vector<GensetModifier>* gensetModifiers = $1;
+        vector<GensetModifier>* gensetMods = $1;
         partialSymbol* newGenset = $3;
+
+        GensetNode* node = new GensetNode();
+
+        node->name = newGenset->str;
+        node->modifiers = move(*gensetMods);
+
+        node->general = $5->general;
+        node->specifics = $5->specifics;
+
+        root->package->gensets.emplace_back(node);
 
         if (currentScope->getLocal(newGenset->str) != nullptr) {
             cerr << "Erro semântico [Linha " << newGenset->line
@@ -698,7 +708,9 @@ genset_decl:
         }
 
         destroyPartialSymbol(newGenset);
-        delete gensetModifiers;
+        delete gensetMods;
+
+        $$ = node;
     }
 ;
 
@@ -810,6 +822,8 @@ external_rel:
         RelationNode* relation = new RelationNode();
 
         relation->stereotype = relType;
+
+        relation->relationName = relationC->middle->str;
 
         // A classe de origem é a classe que contém a relação
         relation->sourceClass = className->str;
@@ -934,7 +948,7 @@ rel_connector:
         $$->middle = nullptr;
         $$->right = 0;
     }
-    | relation_operator rel_ident relation_operator { 
+    | relation_operator RELATION_NAME relation_operator { 
         $$ = new relationalConector(); 
         $$->left = $1;
         $$->middle = $2;
@@ -942,13 +956,9 @@ rel_connector:
     }
 ;
 
-rel_ident:
-    RELATION_NAME { $$ = $1; }
-;
-
 opt_rel_alias:
     %empty { $$ = nullptr; }
-    | OPEN_PARENTHESES rel_ident CLOSE_PARENTHESES { $$ = $2; }
+    | OPEN_PARENTHESES RELATION_NAME CLOSE_PARENTHESES { $$ = $2; }
 ;
 
 opt_cardinality:

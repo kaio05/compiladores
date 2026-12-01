@@ -1,4 +1,4 @@
-package PhasePatternPackage
+package Phase_Pattern
 
 kind ClassName
 phase Phase_Name1 specializes ClassName

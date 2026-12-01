@@ -1,4 +1,4 @@
-package SubkindPatternPackage
+package Subkind_Pattern
 
 kind ClassName
 subkind SubclassName1 specializes ClassName

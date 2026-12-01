@@ -1,0 +1,9 @@
+package ModePatternPackage
+
+kind ClassNameOne
+kind ClassNameTwo
+
+mode Mode_Name {
+    @characterization [1..*] -- [1] ClassNameOne
+    @externalDependence [1..*] -- [1] ClassNameTwo
+}

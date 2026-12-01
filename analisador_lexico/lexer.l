@@ -102,7 +102,7 @@ material                return MATERIAL;
 derivation              return DERIVATION;
 comparative             return COMPARATIVE;
 mediation               return MEDIATION;
-characterizarion        return CHARACTERIZATION;
+characterization        return CHARACTERIZATION;
 externalDependence      return EXTERNAL_DEPENDENCE;
 componentOf             return COMPONENT_OF;
 memberOf                return MEMBER_OF;
