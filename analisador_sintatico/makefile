@@ -1,29 +1,48 @@
-all: parser
+# Este Makefile fica em analisador_sintatico/
+#
+#   analisador_lexico/     lexer.l, Token.*, AnalisadorLexico.*
+#   analisador_sintatico/  Makefile, parser.y, ast.h, symtable.*, relatorio.cpp
+#   analisador_semantico/  AnalisadorSemantico.h   (header-only)
 
 # Compiladores
-CPP=g++
-FLEX=flex++
-BISON=bison
+CPP   = g++
+FLEX  = flex++
+BISON = bison
 
 # Diretorios
 LEXDIR = ../analisador_lexico/
 SITDIR = ../analisador_sintatico/
+SEMDIR = ../analisador_semantico/
 
-parser: $(LEXDIR)lex.yy.cc $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.o parser.tab.c symtable.o relatorio.cpp ast.h
-	$(CPP) $(LEXDIR)lex.yy.cc $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.o parser.tab.c symtable.o relatorio.cpp -g -fsanitize=address -std=gnu++20 -o parser
+# Flags
+#   -I. e -I$(SEMDIR): permitem '#include "ast.h"' e
+#   '#include "AnalisadorSemantico.h"' a partir do parser.y e do relatorio.cpp
+CXXFLAGS = -std=gnu++20 -g -I. -I$(SEMDIR)
+LDFLAGS  = -fsanitize=address
+
+# Arquivos
+SEM_HDR  = $(SEMDIR)AnalisadorSemantico.h
+LEX_OBJS = $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.o
+
+.PHONY: all clean
+
+all: parser
+
+# O analisador semantico e header-only: nao gera .o, mas entra como dependencia
+# para que qualquer alteracao nele force a recompilacao do parser.
+parser: $(LEXDIR)lex.yy.cc $(LEX_OBJS) parser.tab.c symtable.o relatorio.cpp ast.h $(SEM_HDR)
+	$(CPP) $(CXXFLAGS) $(LDFLAGS) $(LEXDIR)lex.yy.cc $(LEX_OBJS) parser.tab.c symtable.o relatorio.cpp -o parser
 
 symtable.o: symtable.cpp symtable.h ast.h
-	$(CPP) -c symtable.cpp -std=gnu++20 -o symtable.o
+	$(CPP) $(CXXFLAGS) -c symtable.cpp -o symtable.o
 
-ast.h: ast.h
+$(LEXDIR)AnalisadorLexico.o: parser.tab.c $(LEXDIR)lex.yy.cc $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.cpp $(LEXDIR)AnalisadorLexico.h ast.h
+	$(CPP) $(CXXFLAGS) -c $(LEXDIR)AnalisadorLexico.cpp -o $(LEXDIR)AnalisadorLexico.o
 
-../analisador_lexico/AnalisadorLexico.o: parser.tab.c $(LEXDIR)lex.yy.cc $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.cpp $(LEXDIR)AnalisadorLexico.h ast.h
-	$(CPP) -c $(LEXDIR)AnalisadorLexico.cpp -std=c++20 -o $(LEXDIR)AnalisadorLexico.o
+$(LEXDIR)Token.o: parser.tab.c $(LEXDIR)Token.cpp $(LEXDIR)Token.h ast.h
+	$(CPP) $(CXXFLAGS) -c $(LEXDIR)Token.cpp -o $(LEXDIR)Token.o
 
-../analisador_lexico/Token.o: parser.tab.c $(LEXDIR)Token.h ast.h
-	$(CPP) -c $(LEXDIR)Token.cpp -std=c++20 -o $(LEXDIR)Token.o
-
-../analisador_lexico/lex.yy.cc: $(LEXDIR)lexer.l ast.h
+$(LEXDIR)lex.yy.cc: $(LEXDIR)lexer.l ast.h
 	$(FLEX) -o $(LEXDIR)lex.yy.cc $(LEXDIR)lexer.l
 
 parser.tab.c: parser.y

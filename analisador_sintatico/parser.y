@@ -27,6 +27,7 @@
 #include "symtable.h"
 #include "relatorio.h"
 #include "../analisador_lexico/AnalisadorLexico.h"
+#include "../analisador_semantico/AnalisadorSemantico.h"
 
 ProgramNode* root = new ProgramNode();
 ClassNode* currentClass = nullptr;
@@ -1064,6 +1065,9 @@ int main(int argc, char ** argv)
         gerar_relatorio();
 
         showTree(root);
+
+        tonto::Report rep = tonto::analyzeProgram(*root);  // root = ProgramNode* do parser
+        rep.print(std::cout);
 
         // Libera memória da AST
         for (ClassNode* c: root->package->classes) {
