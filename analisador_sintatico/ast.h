@@ -34,7 +34,8 @@ enum class ClassStereotype {
     SUBKIND,
     PHASE,
     ROLE,
-    RELATOR
+    RELATOR,
+    OTHER
 };
 
 enum class GensetModifier {
