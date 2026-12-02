@@ -11,7 +11,6 @@ SEMDIR = ./analisador_semantico/
 
 # Flags
 CXXFLAGS = -std=c++20 -g -Wall -Wextra -I. -I$(LEXDIR) -I$(SITDIR) -I$(SEMDIR)
-LDFLAGS  = -fsanitize=address
 
 # Arquivos
 LEX_OBJS = $(LEXDIR)Token.o $(LEXDIR)AnalisadorLexico.o
@@ -23,7 +22,7 @@ all: compiler
 
 # Executavel
 compiler: $(LEXDIR)lex.yy.cc $(SITDIR)parser.tab.c $(LEX_OBJS) $(SIT_OBJS)
-	$(CPP) $(CXXFLAGS) $(LDFLAGS) $(LEXDIR)lex.yy.cc $(LEX_OBJS) $(SITDIR)parser.tab.c $(SIT_OBJS) -o $@
+	$(CPP) $(CXXFLAGS) $(LEXDIR)lex.yy.cc $(LEX_OBJS) $(SITDIR)parser.tab.c $(SIT_OBJS) -o $@
 
 # Bison
 $(SITDIR)parser.tab.c: $(SITDIR)parser.y
