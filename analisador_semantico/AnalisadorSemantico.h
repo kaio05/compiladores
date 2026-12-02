@@ -1,5 +1,4 @@
-#ifndef TONTO_SEMANTIC_ANALYZER_HPP
-#define TONTO_SEMANTIC_ANALYZER_HPP
+#pragma once
 
 #include <algorithm>
 #include <cctype>
@@ -11,60 +10,76 @@
 #include <string>
 #include <vector>
 
-#include "../analisador_sintatico/ast.h"  // AST, enums e funcoes *ToString (precisa de include guard)
+#include "../analisador_sintatico/ast.h" 
 
-namespace tonto {
-
-using std::string;
-using std::vector;
+using namespace std;
 
 using CS = ClassStereotype;
 using RS = RelationStereotype;
 using GM = GensetModifier;
 
-// ============================================================================
-//  Utilitarios (usam as funcoes *ToString do ast.h)
-// ============================================================================
-inline string stereo(CS s) { return classStereotypeToString(s); }              // "roleMixin"
-inline string at(RS s) { return "@" + relStereotypeToString(s); }              // "@mediation"
+inline string stereo(CS s) { 
+    return classStereotypeToString(s); 
+}
+
+inline string at(RS s) { 
+    return "@" + relStereotypeToString(s); 
+}
 
 inline string join(const vector<string>& v, const string& sep) {
     string r;
-    for (size_t i = 0; i < v.size(); ++i) { if (i) r += sep; r += v[i]; }
+    for (size_t i = 0; i < v.size(); ++i) { 
+        if (i) r += sep; r += v[i]; 
+    }
+
     return r;
 }
 
 inline string lowerFirst(string s) {
-    if (!s.empty()) s[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[0])));
+    if (!s.empty()) { 
+        s[0] = static_cast<char>(tolower(static_cast<unsigned char>(s[0])));
+    }
+
     return s;
 }
 
 inline string indent(const string& text, const string& pad) {
-    std::istringstream in(text);
-    std::ostringstream out;
+    istringstream in(text);
+    ostringstream out;
     string line;
+
     bool first = true;
-    while (std::getline(in, line)) { if (!first) out << "\n"; out << pad << line; first = false; }
+    while (getline(in, line)) { 
+        if (!first) { 
+            out << "\n"; out << pad << line; first = false; 
+        }
+    }
     return out.str();
 }
 
-inline string normCard(const std::optional<string>& c) {  // "[1..*]" -> "1..*"
+inline string normCard(const optional<string>& c) { 
     if (!c) return "";
+
     string r;
-    for (char ch : *c)
-        if (ch != '[' && ch != ']' && !std::isspace(static_cast<unsigned char>(ch))) r += ch;
+    for (char ch : *c) {
+        if (ch != '[' && ch != ']' && !isspace(static_cast<unsigned char>(ch))) 
+            r += ch;
+    }
+
     return r;
 }
 
-inline string bracket(const std::optional<string>& c, const string& def) {
+inline string bracket(const optional<string>& c, const string& def) {
     if (!c || c->empty()) return def;
     return ((*c)[0] == '[') ? *c : "[" + *c + "]";
 }
 
 // ---- modificadores de genset ------------------------------------------------
-inline bool hasMod(const vector<GM>& m, GM x) { return std::find(m.begin(), m.end(), x) != m.end(); }
+inline bool hasMod(const vector<GM>& m, GM x) { 
+    return find(m.begin(), m.end(), x) != m.end(); 
+}
 
-inline int modRank(GM m) {   // ordem canonica: disjoint overlapping complete incomplete
+inline int modRank(GM m) {
     switch (m) {
         case GM::DISJOINT:    return 0;
         case GM::OVERLAPPING: return 1;
@@ -75,7 +90,7 @@ inline int modRank(GM m) {   // ordem canonica: disjoint overlapping complete in
 }
 
 inline vector<GM> sortMods(vector<GM> m) {
-    std::stable_sort(m.begin(), m.end(), [](GM a, GM b) { return modRank(a) < modRank(b); });
+    stable_sort(m.begin(), m.end(), [](GM a, GM b) { return modRank(a) < modRank(b); });
     return m;
 }
 
@@ -85,51 +100,56 @@ inline vector<GM> withMod(vector<GM> m, GM x) {
 }
 
 inline vector<GM> withoutMod(vector<GM> m, GM x) {
-    m.erase(std::remove(m.begin(), m.end(), x), m.end());
+    m.erase(remove(m.begin(), m.end(), x), m.end());
     return m;
 }
 
-inline string modsText(const vector<GM>& m) {  // "{disjoint, complete}"
+inline string modsText(const vector<GM>& m) { 
     vector<string> s;
-    for (GM x : sortMods(m)) s.push_back(gensetModifierToString(x));
+    for (GM x : sortMods(m)) {
+        s.push_back(gensetModifierToString(x));
+    }
+    
     return "{" + join(s, ", ") + "}";
 }
 
 inline string gensetSnippet(const string& name, const vector<GM>& mods, const string& general,
                             const vector<string>& specifics) {
-    std::ostringstream o;
-    for (GM x : sortMods(mods)) o << gensetModifierToString(x) << " ";
+    ostringstream o;
+    for (GM x : sortMods(mods)) {
+        o << gensetModifierToString(x) << " ";
+    }
+
     o << "genset " << name << " {\n"
       << "    general " << general << "\n"
       << "    specifics " << join(specifics, ", ") << "\n}";
+
     return o.str();
 }
 
-// ============================================================================
-//  Relatorio unificado
-// ============================================================================
+
 enum class Level { Error, Warning };
 
-struct Found {             // (1) padrao encontrado
+struct Found {
     string pattern;
     int lineStart, lineEnd;
     string detail;
 };
 
-struct Issue {             // (2) erro corrigivel por coercao
+struct Issue {
     Level level;
     int line;
     string message;
-    string coercion;                 // ex.: "kind -> role" (vazio se nao ha coercao)
-    string fix;                      // codigo resultante da coercao
-    std::function<void()> apply;     // aplica a coercao na AST (pode ser vazio)
+    string coercion;
+    string fix;
+    function<void()> apply;
     bool applied = false;
 };
 
-struct Incomplete {        // (3) padrao incompleto deduzido por sobrecarga
+struct Incomplete {
     string pattern;
     int line;
-    string reason;                   // como a resolucao por operandos chegou ao padrao
+    string reason;
     string missing;
     string deduced;
 };
@@ -140,25 +160,33 @@ struct Report {
     vector<Incomplete> incomplete;
 
     bool hasErrors() const {
-        return std::any_of(issues.begin(), issues.end(),
-                           [](const Issue& i) { return i.level == Level::Error; });
+        return any_of(issues.begin(), issues.end(), [](const Issue& i) { 
+            return i.level == Level::Error; 
+        });
     }
 
     void sortByLine() {
-        std::stable_sort(found.begin(), found.end(),
-                         [](const Found& a, const Found& b) { return a.lineStart < b.lineStart; });
-        std::stable_sort(issues.begin(), issues.end(),
-                         [](const Issue& a, const Issue& b) { return a.line < b.line; });
-        std::stable_sort(incomplete.begin(), incomplete.end(),
-                         [](const Incomplete& a, const Incomplete& b) { return a.line < b.line; });
+        stable_sort(found.begin(), found.end(), [](const Found& a, const Found& b) { 
+            return a.lineStart < b.lineStart; 
+        });
+
+        stable_sort(issues.begin(), issues.end(), [](const Issue& a, const Issue& b) { 
+            return a.line < b.line; 
+        });
+
+        stable_sort(incomplete.begin(), incomplete.end(), [](const Incomplete& a, const Incomplete& b) { 
+            return a.line < b.line; 
+        });
     }
 
-    void print(std::ostream& os) const {
+    void print(ostream& os) const {
         const string bar(72, '=');
         os << bar << "\n ANALISE SEMANTICA - PADROES DE PROJETO DE ONTOLOGIAS (TONTO)\n" << bar << "\n\n";
 
         os << "[1] PADROES ENCONTRADOS (" << found.size() << ")\n";
+
         if (found.empty()) os << "    (nenhum)\n";
+
         for (const auto& f : found) {
             os << "  - " << f.pattern << " pattern | linhas " << f.lineStart;
             if (f.lineEnd != f.lineStart) os << "-" << f.lineEnd;
@@ -187,12 +215,9 @@ struct Report {
     }
 };
 
-// ============================================================================
-//  Contexto: tabela de simbolos (pacote atual + imports) e relatorio
-// ============================================================================
 struct Context {
     PackageNode* pkg = nullptr;
-    std::map<string, ClassNode*> symbols;
+    map<string, ClassNode*> symbols;
     vector<RelationNode*> externalRels;
     Report report;
 
@@ -212,7 +237,6 @@ struct Context {
         return it == symbols.end() ? nullptr : it->second;
     }
 
-    // true se todos os specifics existem e tem o MESMO estereotipo
     bool homogeneous(const GensetNode& g, CS& out) const {
         if (g.specifics.empty()) return false;
         bool first = true;
@@ -226,23 +250,20 @@ struct Context {
     }
 
     void error(int line, const string& msg, const string& fix = "", const string& coercion = "",
-               std::function<void()> apply = nullptr) {
-        report.issues.push_back({Level::Error, line, msg, coercion, fix, std::move(apply)});
+               function<void()> apply = nullptr) {
+        report.issues.push_back({Level::Error, line, msg, coercion, fix, move(apply)});
     }
     void warning(int line, const string& msg, const string& fix = "", const string& coercion = "",
-                 std::function<void()> apply = nullptr) {
-        report.issues.push_back({Level::Warning, line, msg, coercion, fix, std::move(apply)});
+                 function<void()> apply = nullptr) {
+        report.issues.push_back({Level::Warning, line, msg, coercion, fix, move(apply)});
     }
 };
 
-// ============================================================================
-//  Helpers de consulta na AST
-// ============================================================================
 inline bool contains(const vector<string>& v, const string& s) {
-    return std::find(v.begin(), v.end(), s) != v.end();
+    return find(v.begin(), v.end(), s) != v.end();
 }
 
-inline bool inList(const vector<CS>& v, CS c) { return std::find(v.begin(), v.end(), c) != v.end(); }
+inline bool inList(const vector<CS>& v, CS c) { return find(v.begin(), v.end(), c) != v.end(); }
 
 inline bool specializes(const ClassNode& c, const string& parent) {
     return contains(c.superclasses, parent);
@@ -291,56 +312,53 @@ inline bool relatorMediates(const Context& ctx, const string& a, const string& b
     return false;
 }
 
-// ============================================================================
-//  TABELA DE ASSINATURAS (padroes baseados em genset)
-//  Cada regra e uma assinatura de operandos: (parents, specific).
-// ============================================================================
 enum class PatternId { Subkind, Role, Phase, Relator, Mode, RoleMixin };
 enum class Req { Required, Forbidden, Optional };
 
 struct PatternRule {
     PatternId id;
-    string pattern;            // nome exibido
-    vector<CS> parents;        // estereotipos aceitos para o operando 'general'
-    CS specific;               // estereotipo do operando 'specifics'
-    Req disjoint;              // regra para 'disjoint'
-    Req complete;              // regra para 'complete'
-    bool requireSpecializes;   // specifics devem declarar 'specializes general'
-    bool reportEmptyParent;    // reportar 'general' sem especializacoes nem genset
-    bool flagSingleSpecific;   // reportar quando ha so 1 especializacao sem genset
-    string suffix;             // nome do genset deduzido
-    vector<GM> defMods;        // modificadores do genset deduzido
+    string pattern;
+    vector<CS> parents;
+    CS specific;
+    Req disjoint;
+    Req complete;
+    bool requireSpecializes;
+    bool reportEmptyParent;
+    bool flagSingleSpecific;
+    string suffix;
+    vector<GM> defMods;
 };
 
 inline const vector<PatternRule>& genRules() {
     static const vector<PatternRule> rules = {
-        {PatternId::Subkind, "Subkind", {CS::KIND, CS::SUBKIND}, CS::SUBKIND,
-         Req::Required, Req::Optional, true, false, true, "Subkind", {GM::DISJOINT, GM::COMPLETE}},
-        {PatternId::Role, "Role", {CS::KIND, CS::SUBKIND}, CS::ROLE,
-         Req::Forbidden, Req::Optional, true, false, false, "Role", {GM::COMPLETE}},
-        {PatternId::Phase, "Phase", {CS::KIND, CS::SUBKIND}, CS::PHASE,
-         Req::Required, Req::Optional, true, false, true, "Phase", {GM::DISJOINT, GM::COMPLETE}},
-        // RoleMixin: exemplo do enunciado traz 'disjoint complete'. Os roles NAO
-        // precisam declarar 'specializes' o mixin (o genset ja faz isso).
-        {PatternId::RoleMixin, "RoleMixin", {CS::ROLE_MIXIN}, CS::ROLE,
-         Req::Required, Req::Required, false, true, true, "RoleMixin", {GM::DISJOINT, GM::COMPLETE}},
+        {
+            PatternId::Subkind, "Subkind", {CS::KIND, CS::SUBKIND}, CS::SUBKIND,
+            Req::Required, Req::Optional, true, false, true, "Subkind", {GM::DISJOINT, GM::COMPLETE}
+        },
+        {
+            PatternId::Role, "Role", {CS::KIND, CS::SUBKIND}, CS::ROLE,
+            Req::Forbidden, Req::Optional, true, false, false, "Role", {GM::COMPLETE}
+        },
+        {
+            PatternId::Phase, "Phase", {CS::KIND, CS::SUBKIND}, CS::PHASE,
+            Req::Required, Req::Optional, true, false, true, "Phase", {GM::DISJOINT, GM::COMPLETE}
+        },
+        {
+            PatternId::RoleMixin, "RoleMixin", {CS::ROLE_MIXIN}, CS::ROLE,
+            Req::Required, Req::Required, false, true, true, "RoleMixin", {GM::DISJOINT, GM::COMPLETE}
+        },
     };
     return rules;
 }
 
-// ============================================================================
-//  SOBRECARGA: resolve(...) determina o significado do operador pelos tipos
-//  (estereotipos) dos operandos.
-// ============================================================================
 struct Resolution {
-    bool matched = false;     // algum padrao foi resolvido
-    bool coerced = false;     // so casou apos coagir um operando
+    bool matched = false;
+    bool coerced = false;
     PatternId pattern = PatternId::Relator;
-    CS from = CS::OTHER;      // tipo original do operando coagido
-    CS to = CS::OTHER;        // tipo para o qual foi coagido
+    CS from = CS::OTHER;
+    CS to = CS::OTHER;
 };
 
-// (1) operador 'genset': operandos = (general, specifics)
 inline const PatternRule* resolve(const GensetNode& g, const Context& ctx) {
     const ClassNode* gen = ctx.find(g.general);
     CS hc = CS::OTHER;
@@ -350,14 +368,12 @@ inline const PatternRule* resolve(const GensetNode& g, const Context& ctx) {
     return nullptr;
 }
 
-// (2) operador 'specializes': operandos = (sub, parent)
 inline const PatternRule* resolve(const ClassNode& sub, const ClassNode& parent) {
     for (const PatternRule& r : genRules())
         if (r.specific == sub.stereotype && inList(r.parents, parent.stereotype)) return &r;
     return nullptr;
 }
 
-// (3) relacao interna: operandos = (classe dona, classe alvo)
 inline Resolution resolve(const ClassNode& owner, const RelationNode& rel, const Context& ctx) {
     Resolution res;
     const ClassNode* t = ctx.find(rel.targetClass);
@@ -388,7 +404,6 @@ inline Resolution resolve(const ClassNode& owner, const RelationNode& rel, const
     return res;
 }
 
-// (4) relacao externa: operandos = (origem, destino)
 inline Resolution resolve(const RelationNode& ext, const Context& ctx) {
     Resolution res;
     const ClassNode* a = ctx.find(ext.sourceClass);
@@ -401,9 +416,6 @@ inline Resolution resolve(const RelationNode& ext, const Context& ctx) {
     return res;
 }
 
-// ============================================================================
-//  Verificacoes gerais (referencias indefinidas, gensets heterogeneos)
-// ============================================================================
 inline void checkReferences(Context& ctx) {
     if (!ctx.pkg) return;
     const PackageNode& pkg = *ctx.pkg;
@@ -428,10 +440,10 @@ inline void checkReferences(Context& ctx) {
 
         // operandos de tipos diferentes: nao ha sobrecarga aplicavel
         if (allDefined && !g->specifics.empty()) {
-            std::map<CS, vector<string>> groups;
+            map<CS, vector<string>> groups;
             for (const string& s : g->specifics) groups[ctx.find(s)->stereotype].push_back(s);
             if (groups.size() > 1) {
-                std::ostringstream fix, msg;
+                ostringstream fix, msg;
                 fix << "Divida em gensets distintos, um por estereotipo:";
                 msg << "genset '" << g->name << "' mistura estereotipos nos operandos (";
                 bool first = true;
@@ -464,14 +476,7 @@ inline void checkReferences(Context& ctx) {
     for (const RelationNode* r : pkg.externalRelations) checkRel(r);
 }
 
-// ============================================================================
-//  Padroes baseados em genset: Subkind, Role, Phase, RoleMixin
-// ============================================================================
 
-// Coercao dos modificadores do genset. Os passos sao cumulativos: o resultado
-// do 'disjoint' alimenta o passo do 'complete'.
-//   Required: adiciona o modificador e remove o conflitante (overlapping/incomplete)
-//   Forbidden: remove o modificador
 inline void checkModifiers(Context& ctx, GensetNode& g, const PatternRule& r) {
     GensetNode* gp = &g;
     vector<GM> cur = g.modifiers;
@@ -508,7 +513,6 @@ inline void checkModifiers(Context& ctx, GensetNode& g, const PatternRule& r) {
     step(r.complete, GM::COMPLETE, GM::INCOMPLETE);
 }
 
-// Genset cuja sobrecarga foi resolvida para a regra 'r'.
 inline void checkGenset(const PatternRule& r, GensetNode& g, Context& ctx) {
     ctx.report.found.push_back({r.pattern, g.lineStart, g.lineEnd,
                                 "genset '" + g.name + "': " + g.general + " -> {" + join(g.specifics, ", ") + "}"});
@@ -530,7 +534,6 @@ inline void checkGenset(const PatternRule& r, GensetNode& g, Context& ctx) {
     }
 }
 
-// Deducao: classe 'k' usada como operando 'general' em 'specializes' sem o genset completo.
 inline void deduceMissing(const PatternRule& r, const ClassNode& k, const PackageNode& pkg, Context& ctx) {
     if (!inList(r.parents, k.stereotype)) return;
 
@@ -593,11 +596,7 @@ inline void deduceMissing(const PatternRule& r, const ClassNode& k, const Packag
     }
 }
 
-// ============================================================================
-//  Padrao RELATOR
-//    relator R { @mediation -- Role1 ; @mediation -- Role2 }
-//    @material relation Role1 -- nome -- Role2
-// ============================================================================
+
 inline void analyzeRelator(const PackageNode& pkg, Context& ctx) {
     const string MED = at(RS::MEDIATION);
     const string MAT = at(RS::MATERIAL);
@@ -668,7 +667,7 @@ inline void analyzeRelator(const PackageNode& pkg, Context& ctx) {
                 {"Relator", c->lineStart,
                  "'" + c->name + "' e relator: " + MED + " resolve para o padrao Relator",
                  "relator '" + c->name + "' precisa de mediacoes para ao menos dois roles (ha " +
-                     std::to_string(roles.size()) + ")",
+                     to_string(roles.size()) + ")",
                  stereo(c->stereotype) + " " + c->name + " {\n    " + MED + " [1..*] -- [1..*] " + r1 +
                      "\n    " + MED + " [1..*] -- [1..*] <Role_2>\n}"});
             continue;
@@ -773,12 +772,6 @@ inline void analyzeMode(const PackageNode& pkg, Context& ctx) {
     }
 }
 
-// ============================================================================
-//  Ponto de entrada
-//    applyCoercions = true  -> alem de reportar, aplica as coercoes na AST
-//                              (roles criados via 'new ClassNode' pertencem a
-//                              AST; libere-os junto com o restante da arvore).
-// ============================================================================
 inline Report analyzeProgram(ProgramNode& program, bool applyCoercions = false) {
     Context ctx(program);
     if (!ctx.pkg) {
@@ -812,7 +805,3 @@ inline Report analyzeProgram(ProgramNode& program, bool applyCoercions = false) 
 
     return ctx.report;
 }
-
-}  // namespace tonto
-
-#endif  // TONTO_SEMANTIC_ANALYZER_HPP

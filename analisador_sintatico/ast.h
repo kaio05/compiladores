@@ -1,9 +1,11 @@
 #pragma once
 
-#include <string>
-#include <optional>
 #include <memory>
 #include <iostream>
+#include <optional>
+#include <string>
+#include <vector>
+
 using namespace std;
 
 struct Node {
@@ -148,15 +150,9 @@ inline string classStereotypeToString(ClassStereotype stereotype) {
     }
 }
 
-// ==========================================
-// Nós da árvore
-// ==========================================
-
 struct GensetNode : public Node {
     string name;
-
     vector<GensetModifier> modifiers;
-
     string general;
     vector<string> specifics;
 };
@@ -188,6 +184,12 @@ struct ClassNode : public Node {
     vector<string> attributes;
 
     vector<RelationNode*> internalRelations;
+
+    inline ~ClassNode() {
+        for (auto relation : internalRelations) {
+            delete relation;
+        }
+    }
 };
 
 struct PackageNode : public Node {
@@ -196,11 +198,35 @@ struct PackageNode : public Node {
     vector<ClassNode*> classes;
     vector<GensetNode*> gensets;
     vector<RelationNode*> externalRelations;
+
+    inline ~PackageNode() {
+        for (auto classNode : classes) {
+            delete classNode;
+        }
+
+        for (auto gensetNode : gensets) {
+            delete gensetNode;
+        }
+
+        for (auto relations : externalRelations) {
+            delete relations;
+        }
+    }
 };
 
 struct ProgramNode : public Node {
     vector<PackageNode*> imports;
-    PackageNode* package;
+    PackageNode* package = nullptr;
+
+    inline ~ProgramNode() {
+        for (auto importNode : imports) {
+            delete importNode;
+        }
+
+        if (package != nullptr) {
+            delete package;
+        }
+    }
 };
 
 inline void showTree(ProgramNode* root) {

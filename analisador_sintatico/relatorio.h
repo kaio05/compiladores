@@ -1,5 +1,4 @@
-#ifndef RELATORIO_H
-#define RELATORIO_H
+#pragma once
 
 #include <string>
 
@@ -33,5 +32,3 @@ void registrar_erro(
 );
 
 void gerar_relatorio();
-
-#endif

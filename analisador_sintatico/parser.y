@@ -7,7 +7,7 @@
 
     struct partialSymbol {
         int type;
-        char* str;
+        string str;
         int line;
         int start;
         int end;
@@ -15,8 +15,12 @@
 
     struct relationalConector {
         int left;
-        partialSymbol* middle;
+        partialSymbol* middle = nullptr;
         int right;
+
+        inline ~relationalConector() {
+            if (middle != nullptr) delete middle;
+        }
     };
 }
 
@@ -53,13 +57,6 @@ void exitScope() {
     }
 }
 
-void destroyPartialSymbol(partialSymbol* sym) {
-    if (sym != nullptr) {
-        free(sym->str);
-        delete sym;
-    }
-};
-
 TipoErro contextoAtual = TipoErro::GENERICO;
 %}
 
@@ -69,16 +66,14 @@ TipoErro contextoAtual = TipoErro::GENERICO;
 
 %union {
     partialSymbol* symb;
-    vector<string>* list;
     relationalConector* connector;
-    char* str;
+    string* str;
     int integer;
 
     ProgramNode* program;
     PackageNode* package;
     ClassNode* classNode;
     GensetNode* genset;
-    RelationNode* relation;
 
     ClassStereotype classStereotype;
     RelationStereotype relationStereotype;
@@ -88,6 +83,8 @@ TipoErro contextoAtual = TipoErro::GENERICO;
     GensetModifier gensetModifier;
     GensetBody* gensetBody;
 }
+
+%destructor { delete $$; } <symb> <connector> <str> <stringList> <gensetModifiers> <gensetBody>
 
 /* Tokens das palavras reservadas e dos estereótipos. */
 
@@ -138,14 +135,13 @@ TipoErro contextoAtual = TipoErro::GENERICO;
 
 %type <classNode> class_decl class_header
 %type <genset> genset_decl
-%type <relation> internal_rel external_rel
 
 %type <stringList> opt_specializes class_list
 %type <gensetModifiers> genset_modifiers
 %type <gensetModifier> genset_modifier
 %type <gensetBody> genset_body
 
-%type <symb> datatype_name identifier enum_member opt_cardinality opt_rel_alias import_path
+%type <symb> identifier enum_member opt_cardinality import_path
 
 %type <integer> relation_operator
 %type <connector> rel_connector 
@@ -185,13 +181,15 @@ import_stmt:
         node->lineStart = $2->line;
         node->lineEnd = $2->line;
 
-        root->imports.emplace_back(node);
+        root->imports.push_back(node);
+
+        delete $2;
     }
 ;
 
 import_path:
     identifier { $$ = $1; }
-    | identifier DOT identifier { $$ = $1; }
+    | identifier DOT identifier { $$ = $1; delete $3; }
 ;
 
 identifier:
@@ -235,8 +233,7 @@ package_decl:
 
         contextoAtual = TipoErro::PACOTE;
 
-        destroyPartialSymbol(pkg);
-
+        delete pkg;
         $$ = node;
     }
 ;
@@ -262,7 +259,7 @@ class_decl:
     class_header opt_class_body { 
         exitScope(); 
 
-        root->package->classes.emplace_back($1);
+        root->package->classes.push_back($1);
         currentClass = nullptr;
         $$ = $1;
     }
@@ -282,22 +279,19 @@ class_header:
                  << currentScope->getScopeName() << ".\n";
 
         } else {
-            // Criação do nó da AST
             ClassNode* node = new ClassNode();
 
             node->name = className->str;
             node->lineStart = className->line;
             node->lineEnd = className->line;
-            node->superclasses = move(*$4);
+            node->superclasses = *$4;
             node->stereotype = $1;
 
             currentClass = node;
 
-            delete $4;
             $$ = node;
             
-            // Inserção na tabela de símbolos
-            currentScope->put(string(className->str), new Symbol(
+            currentScope->put(className->str, new Symbol(
                 className->str, 
                 SymbolCategory::CLASS, 
                 "Classe", 
@@ -312,7 +306,9 @@ class_header:
 
         enterScope(className->str);
 
-        destroyPartialSymbol(className);
+        delete className;
+        delete $3;
+        delete $4;
     }
 ;
 
@@ -322,11 +318,11 @@ opt_meta_stereotype:
 ;
 
 meta_stereotype:
-    FUNCTIONAL_COMPLEXES {$$ = (char*)"functionalComplexes";}
-    | RELATOR {$$ = (char*)"relator";}
-    | RELATORS {$$ = (char*)"relators";}
-    | INTRINSIC_MODES {$$ = (char*)"intrinsicModes";}
-    | EXTRINSIC_MODES {$$ = (char*)"extrinsicModes";}
+    FUNCTIONAL_COMPLEXES {$$ = new string("functionalComplexes");}
+    | RELATOR {$$ = new string("relator");}
+    | RELATORS {$$ = new string("relators");}
+    | INTRINSIC_MODES {$$ = new string("intrinsicModes");}
+    | EXTRINSIC_MODES {$$ = new string("extrinsicModes");}
 ;
 
 opt_class_body:
@@ -353,7 +349,7 @@ class_list:
     CLASS_NAME {
         partialSymbol* baseClass = $1;
 
-        if (currentScope->get(string(baseClass->str)) == nullptr) {
+        if (currentScope->get(baseClass->str) == nullptr) {
             cerr << "Aviso semântico " 
                  << " [Linha " << baseClass->line 
                  << ", Coluna " << baseClass->start << " a " << baseClass->end
@@ -362,11 +358,11 @@ class_list:
 
         $$ = new vector<string>();
         $$->push_back(baseClass->str);
-        destroyPartialSymbol(baseClass);
+        delete baseClass;
     }
     | class_list COMMA CLASS_NAME {
         partialSymbol* baseClass = $3;
-        if (currentScope->get(string(baseClass->str)) == nullptr) {
+        if (currentScope->get(baseClass->str) == nullptr) {
             cerr << "Aviso semântico [Linha " << baseClass->line 
                  << ", Coluna " << baseClass->start << " a " << baseClass->end
                  << "]. Classe base: '" << baseClass->str << "' referenciada ainda não foi encontrada no escopo.\n";
@@ -374,7 +370,7 @@ class_list:
 
         $$ = $1;
         $$->push_back(baseClass->str);
-        destroyPartialSymbol(baseClass);
+        delete baseClass;
     }
 ;
 
@@ -405,20 +401,20 @@ class_stereotype:
 /* 2.1. Declaração de Atributos */
 
 attribute:
-    ATTRIBUTE_NAME COLON data_type opt_cardinality opt_attribute_modifiers {
+    ATTRIBUTE_NAME COLON data_type atributte_modfiers {
         contextoAtual = TipoErro::ATRIBUTO;
 
         partialSymbol* attrName = $1;
-        string typeName = $3;
+        string typeName = *$3;
 
-        if (currentScope->getLocal(string(attrName->str)) != nullptr) {
+        if (currentScope->getLocal(attrName->str) != nullptr) {
             cerr << "Erro semântico [Linha " << attrName->line 
                  << ", Coluna " << attrName->start << " a " << attrName->end
                  << "]: Atributo '" << attrName->str << "' duplicado no escopo " 
                  << currentScope->getScopeName() << ".\n";
         } else {
 
-            currentScope->put(string(attrName->str), new Symbol(
+            currentScope->put(attrName->str, new Symbol(
                 attrName->str, 
                 SymbolCategory::ATTRIBUTE, 
                 typeName, 
@@ -431,10 +427,13 @@ attribute:
             cout << "Declaração de atributo: " << attrName->str << ", linha: " << attrName->line << "\n";
         }
 
-        free($3);
-        destroyPartialSymbol($4);
-        destroyPartialSymbol(attrName);
+        delete $3;
+        delete attrName;
     }
+;
+
+atributte_modfiers: 
+    opt_cardinality opt_attribute_modifiers { delete $1; }
 ;
 
 opt_attribute_modifiers:
@@ -451,19 +450,19 @@ modifier_item:
     ORDERED
     | CONST
     | DERIVED
-    | SUBSETS CLASS_NAME
-    | REDEFINES CLASS_NAME
+    | SUBSETS CLASS_NAME { delete $2; }
+    | REDEFINES CLASS_NAME { delete $2; }
 ;
 
 /* 3. Tipos de Dados Complexos (Datatype) */
 
 data_type:
-    NUMBER        { $$ = strdup("number"); }
-  | STRING        { $$ = strdup("string"); }
-  | BOOLEAN       { $$ = strdup("boolean"); }
-  | DATE          { $$ = strdup("date"); }
-  | TIME          { $$ = strdup("time"); }
-  | DATETIME      { $$ = strdup("datetime"); }
+    NUMBER        { $$ = new string("number"); }
+  | STRING        { $$ = new string("string"); }
+  | BOOLEAN       { $$ = new string("boolean"); }
+  | DATE          { $$ = new string("date"); }
+  | TIME          { $$ = new string("time"); }
+  | DATETIME      { $$ = new string("datetime"); }
   | NEW_TYPE { 
         Symbol* symb = currentScope->get($1->str);
 
@@ -473,17 +472,13 @@ data_type:
                  << "]. Tipo: '" << $1->str << "' referenciado não foi declarado.\n";
         } 
 
-        $$ = strdup($1->str);
-        destroyPartialSymbol($1); 
+        $$ = new string($1->str);
+        delete $1; 
     }
 ;
 
 data_type_kw:
     DATA_TYPE { contextoAtual = TipoErro::DATA_TYPE; }
-;
-
-datatype_name:
-    NEW_TYPE { $$ = $1; }
 ;
 
 opt_datatype_attributes:
@@ -492,20 +487,20 @@ opt_datatype_attributes:
 ;
 
 opt_datatype_attribute:
-    ATTRIBUTE_NAME COLON data_type
+    ATTRIBUTE_NAME COLON data_type { delete $1; delete $3; }
 ;
 
 data_type_decl:
-     data_type_kw datatype_name {
+     data_type_kw NEW_TYPE {
         partialSymbol* dtName = $2;
 
-        if (currentScope->getLocal(string(dtName->str)) != nullptr) {
+        if (currentScope->getLocal(dtName->str) != nullptr) {
             cerr << "Erro semântico [Linha " << dtName->line 
                  << ", Coluna " << dtName->start << " a " << dtName->end
                  << "]. Tipo de dados: '" << dtName->str << "' já declarado no escopo " 
                  << currentScope->getScopeName() << ".\n";
         } else {
-            currentScope->put(string(dtName->str), new Symbol(
+            currentScope->put(dtName->str, new Symbol(
                 dtName->str, 
                 SymbolCategory::DATATYPE, 
                 "Novo tipo de dado", 
@@ -519,7 +514,7 @@ data_type_decl:
         }
 
         enterScope(dtName->str);
-        destroyPartialSymbol(dtName);
+        delete dtName;
 
     } OPEN_BRACES opt_datatype_attributes CLOSE_BRACES {
         exitScope();
@@ -557,7 +552,7 @@ enum_decl:
 
 
         enterScope(enumName->str);
-        destroyPartialSymbol(enumName);
+        delete enumName;
         
     } OPEN_BRACES enum_members CLOSE_BRACES {
         exitScope();
@@ -580,7 +575,7 @@ enum_members:
 
         cout << "Membro do Enum: " << currentScope->getScopeName() << "[" << member->str << "], linha: " << member->line << "\n";
 
-        destroyPartialSymbol(member);
+        delete member;
     }
     | enum_members COMMA enum_member {
         partialSymbol* member = $3;
@@ -597,12 +592,12 @@ enum_members:
 
         cout << "Membro do Enum: " << currentScope->getScopeName() << "[" << member->str << "], linha: " << member->line << "\n";
 
-        destroyPartialSymbol(member);
+        delete member;
     }
 ;
 
 enum_member:
-    CLASS_NAME     { $$ = $1; }
+    CLASS_NAME { $$ = $1; }
 ;
 
 /* 5. Conjuntos de Generalizações (Genset) */
@@ -636,7 +631,7 @@ genset_decl:
         GensetNode* node = new GensetNode();
 
         node->name = newGenset->str;
-        node->modifiers = move(*gensetMods);
+        node->modifiers = *gensetMods;
 
         node->general = $3->str;
         node->specifics = *$5;
@@ -667,10 +662,10 @@ genset_decl:
             cout << "Declaração de genset: " << newGenset->str << ", linha: " << newGenset->line << "\n";
         }
 
-        destroyPartialSymbol(newGenset);
-        destroyPartialSymbol(baseClass);
-
+        delete newGenset;
+        delete baseClass;
         delete $1;
+        delete $5;
 
         $$ = node;
     }
@@ -687,7 +682,7 @@ genset_decl:
         node->general = $5->general;
         node->specifics = $5->specifics;
 
-        root->package->gensets.emplace_back(node);
+        root->package->gensets.push_back(node);
 
         if (currentScope->getLocal(newGenset->str) != nullptr) {
             cerr << "Erro semântico [Linha " << newGenset->line
@@ -708,8 +703,9 @@ genset_decl:
             cout << "Declaração de genset: " << newGenset->str << ", linha: " << newGenset->line << "\n";
         }
 
-        destroyPartialSymbol(newGenset);
+        delete newGenset;
         delete gensetMods;
+        delete $5;
 
         $$ = node;
     }
@@ -729,7 +725,7 @@ genset_body:
         $$->general = baseClass->str;
         $$->specifics = move(*$4);
 
-        destroyPartialSymbol(baseClass);
+        delete baseClass;
         delete $4;
     }
 ;
@@ -738,7 +734,7 @@ genset_body:
 /* 6. Relações Internas e Externas */
 
 internal_rel:
-    opt_at_stereotype opt_cardinality rel_connector opt_cardinality CLASS_NAME opt_rel_alias {
+    opt_at_stereotype opt_cardinality rel_connector opt_cardinality CLASS_NAME {
         if ($3 != nullptr) {
 
             RelationNode* relation = new RelationNode();
@@ -757,7 +753,7 @@ internal_rel:
 
             relation->lineStart = currentClass->lineStart;
 
-            currentClass->internalRelations.emplace_back(relation);
+            currentClass->internalRelations.push_back(relation);
 
             // Tabela de símbolos
 
@@ -793,14 +789,14 @@ internal_rel:
                     relationC->middle->end, 
                     currentScope->getScopeName()
                 ));
-
-                destroyPartialSymbol(relationC->middle);
             }
             
             cout << "Declaração de relação interna: " << relName << ", linha: " << className->line << "\n";
 
             delete relationC;
-            destroyPartialSymbol(className);
+            delete className;
+            delete $2;
+            delete $4;
         }
 
         contextoAtual = TipoErro::RELACAO;
@@ -808,7 +804,7 @@ internal_rel:
 ;
 
 external_rel:
-    opt_at_stereotype RELATION CLASS_NAME opt_cardinality rel_connector opt_cardinality CLASS_NAME opt_rel_alias {
+    opt_at_stereotype RELATION CLASS_NAME opt_cardinality rel_connector opt_cardinality CLASS_NAME {
 
         RelationStereotype relType = $1;
 
@@ -824,21 +820,20 @@ external_rel:
 
         relation->stereotype = relType;
 
-        relation->relationName = relationC->middle->str;
+        relation->relationName = relationC->middle ? relationC->middle->str : "Relação sem nome";
 
         // A classe de origem é a classe que contém a relação
         relation->sourceClass = className->str;
 
         // A classe de destino é o CLASS_NAME
         relation->targetClass = $7->str;
-
-        // Converter as cardinalidades
-        relation->sourceCardinality = $4->str;
-        relation->targetCardinality = $6->str;
+        
+        relation->sourceCardinality = $4 ? $4->str : "";
+        relation->targetCardinality = $6 ? $6->str : "";
 
         relation->lineStart = className->line;
 
-        root->package->externalRelations.emplace_back(relation);
+        root->package->externalRelations.push_back(relation);
 
         // Tabela de símbolos
 
@@ -866,17 +861,18 @@ external_rel:
                 className->end, 
                 currentScope->getScopeName()
             ));
-
-            destroyPartialSymbol(relationC->middle);
         }
 
         cout << "Declaração de relação externa: " << relName << ", linha: " << className->line << "\n";
 
-        destroyPartialSymbol(className);
+        delete className;
         delete relationC;
+        delete $4;
+        delete $6;
+        delete $7;
     }
     |
-    opt_at_stereotype RELATION RELATION_NAME opt_cardinality rel_connector opt_cardinality CLASS_NAME opt_rel_alias {
+    opt_at_stereotype RELATION RELATION_NAME opt_cardinality rel_connector opt_cardinality CLASS_NAME {
         RelationStereotype relType = $1;
 
         partialSymbol* relationName = $3;
@@ -886,7 +882,7 @@ external_rel:
         string relName;
 
         // Nó da AST
-        
+
         RelationNode* relation = new RelationNode();
 
         relation->stereotype = relType;
@@ -902,7 +898,7 @@ external_rel:
 
         relation->lineStart = relationName->line;
 
-        root->package->externalRelations.emplace_back(relation);
+        root->package->externalRelations.push_back(relation);
 
         // Tabela de símbolos
 
@@ -930,14 +926,15 @@ external_rel:
                 relationName->end, 
                 currentScope->getScopeName()
             ));
-
-            destroyPartialSymbol(relationC->middle);
         }
 
         cout << "Declaração de relação externa: " << relName << ", linha: " << relationName->line << "\n";
 
-        destroyPartialSymbol(relationName);
+        delete relationName;
         delete relationC;
+        delete $4;
+        delete $6;
+        delete $7;
     }
 ;
 
@@ -955,11 +952,6 @@ rel_connector:
         $$->middle = $2;
         $$->right = $3;
     }
-;
-
-opt_rel_alias:
-    %empty { $$ = nullptr; }
-    | OPEN_PARENTHESES RELATION_NAME CLOSE_PARENTHESES { $$ = $2; }
 ;
 
 opt_cardinality:
@@ -1024,8 +1016,11 @@ int main(int argc, char ** argv)
 
     if (argc == 3 && string(argv[2]) == "-flex") {
         
-        AnalisadorLexico lex(file, cout);
-        lex.start();
+        AnalisadorLexicoSintatico->yySwitchStreams(file, cout);
+        AnalisadorLexicoSintatico->start();
+
+        delete AnalisadorLexicoSintatico;
+
         return 0;
 
     } else if (argc == 2) {
@@ -1060,13 +1055,14 @@ int main(int argc, char ** argv)
         {
             delete table;
         }
+
         allScopes.clear();
         
         gerar_relatorio();
 
         showTree(root);
 
-        tonto::Report rep = tonto::analyzeProgram(*root);  // root = ProgramNode* do parser
+        Report rep = analyzeProgram(*root);
         rep.print(std::cout);
 
         // Libera memória da AST
@@ -1086,6 +1082,7 @@ int main(int argc, char ** argv)
             delete p;
             p = nullptr;
         }
+
         return parseResult;
 
     }

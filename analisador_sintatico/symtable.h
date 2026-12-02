@@ -1,5 +1,4 @@
-#ifndef SYMTABLE_H
-#define SYMTABLE_H
+#pragma once
 
 #include <string>
 #include <unordered_map>
@@ -48,6 +47,8 @@ public:
     virtual std::string toString() const;
 };
 
+
+
 // ============================================================================
 // Tabela de Símbolos como Tabela de Dispersão Encadeada (Escopos)
 // ============================================================================
@@ -84,5 +85,3 @@ public:
 
     void printTable(std::ostream& out = std::cout) const;
 };
-
-#endif // SYMTABLE_H
