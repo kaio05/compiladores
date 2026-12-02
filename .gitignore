@@ -15,5 +15,6 @@ analisador_sintatico/*.o
 
 **/*.o
 
+compiler
 *.exe
 
