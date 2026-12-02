@@ -44,19 +44,15 @@ enum class GensetModifier {
     INCOMPLETE
 };
 
-struct GensetNode : public Node {
-    string name;
-
-    vector<GensetModifier> modifiers;
-
-    string general;
-    vector<string> specifics;
-};
-
-struct GensetBody {
-    string general;
-    vector<string> specifics;
-};
+inline string gensetModifierToString(GensetModifier modifier) {
+    switch (modifier) {
+        case GensetModifier::DISJOINT: return "disjoint";
+        case GensetModifier::COMPLETE: return "complete";
+        case GensetModifier::OVERLAPPING: return "overlapping";
+        case GensetModifier::INCOMPLETE: return "incomplete";
+        default: return "unknown";
+    }
+}
 
 enum class RelationKind {
     INTERNAL,
@@ -92,7 +88,7 @@ enum class RelationStereotype {
     DEFAULT
 };
 
-inline string toString(RelationStereotype stereotype) {
+inline string relStereotypeToString(RelationStereotype stereotype) {
     switch (stereotype) {
         case RelationStereotype::COMPONENT_OF: return "componentOf";
         case RelationStereotype::MEMBER_OF: return "memberOf";
@@ -124,10 +120,50 @@ inline string toString(RelationStereotype stereotype) {
     }
 }
 
-// struct Cardinality {
-//     int min;
-//     optional<int> max; // nullopt representa *
-// };
+inline string classStereotypeToString(ClassStereotype stereotype) {
+    switch (stereotype) {
+        case ClassStereotype::EVENT: return "event";
+        case ClassStereotype::SITUATION: return "situation";
+        case ClassStereotype::PROCESS: return "process";
+        case ClassStereotype::CATEGORY: return "category";
+        case ClassStereotype::MIXIN: return "mixin";
+        case ClassStereotype::PHASE_MIXIN: return "phaseMixin";
+        case ClassStereotype::ROLE_MIXIN: return "roleMixin";
+        case ClassStereotype::HISTORICAL_MIXIN: return "historicalMixin";
+        case ClassStereotype::HISTORICAL_ROLE: return "historicalRole";
+        case ClassStereotype::HISTORICAL_ROLE_MIXIN: return "historicalRoleMixin";
+        case ClassStereotype::KIND: return "kind";
+        case ClassStereotype::COLLECTIVE: return "collective";
+        case ClassStereotype::QUANTITY: return "quantity";
+        case ClassStereotype::QUALITY: return "quality";
+        case ClassStereotype::MODE: return "mode";
+        case ClassStereotype::INTRINSIC_MODES: return "intrinsicModes";
+        case ClassStereotype::EXTRINSIC_MODES: return "extrinsicModes";
+        case ClassStereotype::SUBKIND: return "subkind";
+        case ClassStereotype::PHASE: return "phase";
+        case ClassStereotype::ROLE: return "role";
+        case ClassStereotype::RELATOR: return "relator";
+        default: return "unknown";
+    }
+}
+
+// ==========================================
+// Nós da árvore
+// ==========================================
+
+struct GensetNode : public Node {
+    string name;
+
+    vector<GensetModifier> modifiers;
+
+    string general;
+    vector<string> specifics;
+};
+
+struct GensetBody {
+    string general;
+    vector<string> specifics;
+};
 
 struct RelationNode : public Node {
     RelationKind kind;
@@ -168,34 +204,66 @@ struct ProgramNode : public Node {
 
 inline void showTree(ProgramNode* root) {
     cout << "=================================================================\n\n";
+    cout << "ÁRVORE SINTÁTICA\n\n";
+    cout << "=================================================================\n\n";
+
+    // Importações
     if(!root->imports.empty()) {
-        cout << "\nImports:\n";
+        cout << "📫 IMPORTS:\n";
         for(PackageNode* p : root->imports) {
-            cout << '\t' << p->name << '\n';
+            cout << "  • " << p->name << '\n';
         }
-    } else cout << "Sem importações identificadas\n";
-    cout << "\nPacote: " << root->package->name << '\n';
+    }
+
+    // Pacote
+    cout << "\n📦 PACOTE: " << root->package->name << '\n';
+
+    // Gensets
     if(!root->package->gensets.empty()) {
-        cout << "\nGensets:\n";
         for(GensetNode* g : root->package->gensets) {
-            cout << '\t' << g->name << '\n';
+            cout << "  🏷️  GENSET: " << g->name
+            << "\n    Modificadores: [";
+            for(GensetModifier m: g->modifiers) {
+                cout << gensetModifierToString(m) << ", ";
+            }
+            cout << "\b\b]\n";
+            cout << "    Geral: " << g->general
+            << "\n    Específicos: [";
+            for(string s: g->specifics) {
+                cout << s << ", ";
+            }
+            cout << "\b\b]\n";
         }
-    } else cout << "\tSem gensets identificados\n";
+    }
+
+    // Relações externas
     if(!root->package->externalRelations.empty()) {
-        cout << "\nRelações externas:\n";
         for(RelationNode* e : root->package->externalRelations) {
-            cout << '\t' << e->relationName.value_or("[sem nome]") << '\n';
+            cout << "  🔗 RELAÇÃO EXTERNA: " << e->relationName.value_or("[sem nome]") << '\n';
         }
-    } else cout << "\tSem relações externas identificadas\n";
+    }
+
+    // Classes
     for(ClassNode* c : root->package->classes) {
-        // cout << '\t' << c->name << '\n';
+        cout << "  📄 CLASSE: " << c->name << " <<"
+        << classStereotypeToString(c->stereotype)
+        << ">>";
+        if(!c->superclasses.empty()) {
+            cout << "\n    ➡️  SPECIALIZES: [";
+            for(string s: c->superclasses) {
+                cout << s << ", ";
+            }
+            cout << "\b\b]\n";
+        }
+        cout << "\n";
+
+        // Relações internas
         if(!c->internalRelations.empty()) {
-            // cout << "\n\t\tRelações de " << c->name << ":\n";
             for(RelationNode* i : c->internalRelations) {
-                cout << "\n\tRelação inline: "
-                << "<<" << toString(i->stereotype) << ">> "
+                cout << "    🧩 RELAÇÃO INTERNA: "
+                << "<<" << relStereotypeToString(i->stereotype) << ">> "
                 << i->relationName.value_or("") << "\n";
-                cout << "\t\t\t" 
+                cout << "      " 
                 << c->name << " "
                 << i->sourceCardinality.value_or("") << " "
                 << i->targetCardinality.value_or("") << " "

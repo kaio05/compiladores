@@ -58,7 +58,7 @@ void registrar_erro(
 
 // Exibe todos os erros registrados.
 void gerar_relatorio() {
-    std::cout << "\n========== ERRO ENCONTRADO ==========\n";
+    std::cout << "\n========== RELATÓRIO DE ERROS ==========\n";
 
     if (erros.empty()) {
         std::cout << "\nNenhum erro encontrado.\n";
