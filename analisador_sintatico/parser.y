@@ -277,7 +277,7 @@ class_header:
                  << " Coluna " << existing->columnStart << " a " << existing->columnEnd
                  << "]. Classe: '" << className->str << "' já declarada." 
                  << currentScope->getScopeName() << ".\n";
-
+            YYABORT;
         } else {
             ClassNode* node = new ClassNode();
 
@@ -413,7 +413,6 @@ attribute:
                  << "]: Atributo '" << attrName->str << "' duplicado no escopo " 
                  << currentScope->getScopeName() << ".\n";
         } else {
-
             currentScope->put(attrName->str, new Symbol(
                 attrName->str, 
                 SymbolCategory::ATTRIBUTE, 
@@ -633,7 +632,7 @@ genset_decl:
         node->name = newGenset->str;
         node->modifiers = *gensetMods;
 
-        node->general = $3->str;
+        node->general = baseClass->str;
         node->specifics = *$5;
 
         root->package->gensets.emplace_back(node);
@@ -648,7 +647,8 @@ genset_decl:
                  << ", Coluna " << newGenset->start << " a " << newGenset->end
                  << "]: Generalização '" << newGenset->str << "' já declarado no escopo " 
                  << currentScope->getScopeName() << ".\n";
-        } else {
+        } 
+        else {
             currentScope->put(newGenset->str, new Symbol(
                 newGenset->str, 
                 SymbolCategory::GENSET,
@@ -660,6 +660,34 @@ genset_decl:
             ));
 
             cout << "Declaração de genset: " << newGenset->str << ", linha: " << newGenset->line << "\n";
+
+            enterScope(newGenset->str);
+            currentScope->put("Geral", new Symbol(
+                baseClass->str,
+                SymbolCategory::GENSET,
+                "Classe base",
+                baseClass->line,
+                baseClass->start,
+                baseClass->end,
+                currentScope->getScopeName()
+            ));
+
+            string classes = "";
+            for (auto c : *$5) {
+                classes += c + " ";
+            }
+
+            currentScope->put("Especifico", new Symbol(
+                classes,
+                SymbolCategory::GENSET,
+                "Classes derivadas",
+                baseClass->line,
+                baseClass->start,
+                baseClass->end,
+                currentScope->getScopeName()
+            ));
+
+            exitScope();
         }
 
         delete newGenset;
@@ -700,6 +728,35 @@ genset_decl:
                 currentScope->getScopeName()
             ));
 
+            enterScope(newGenset->str);
+
+            currentScope->put($5->general, new Symbol(
+                $5->general,
+                SymbolCategory::GENSET,
+                "Classe base",
+                newGenset->line,
+                newGenset->start,
+                newGenset->end,
+                currentScope->getScopeName()
+            ));
+
+            string classes = "";
+            for (auto c : $5->specifics) {
+                classes += c + " ";
+            }
+
+            currentScope->put(classes, new Symbol(
+                classes,
+                SymbolCategory::GENSET,
+                "Classes derivadas",
+                newGenset->line,
+                newGenset->start,
+                newGenset->end,
+                currentScope->getScopeName()
+            ));
+
+            exitScope();
+
             cout << "Declaração de genset: " << newGenset->str << ", linha: " << newGenset->line << "\n";
         }
 
@@ -719,6 +776,8 @@ genset_body:
             cerr << "Aviso semântico [Linha " << baseClass->line
                  << "]: Classe geral '" << baseClass->str << "' do genset ainda não declarada.\n";
         }
+
+
 
         $$ = new GensetBody();
 
@@ -742,16 +801,16 @@ internal_rel:
             relation->stereotype = $1;
 
             // A classe de origem é a classe que contém a relação
-           relation->sourceClass = currentClass->name;
+           relation->sourceClass = currentScope->getScopeName();
 
             // A classe de destino é o CLASS_NAME
             relation->targetClass = $5->str;
 
             // Converter as cardinalidades
-            relation->sourceCardinality = $2? $2->str : "";
-            relation->targetCardinality = $4? $4->str: "";
+            relation->sourceCardinality = $2? $2->str : "Omitido";
+            relation->targetCardinality = $4? $4->str: "Omitido";
 
-            relation->lineStart = currentClass->lineStart;
+            relation->lineStart = $5->line;
 
             currentClass->internalRelations.push_back(relation);
 
@@ -767,9 +826,11 @@ internal_rel:
             string relName;
             if (relationC->middle == nullptr) {
                 relName = "relação sem nome";
+                string relAll = relation->sourceCardinality.value() + " relação sem nome " + relation->targetCardinality.value() + " " + className->str;
+                string key = relName + to_string(className->line) + ":" + to_string(className->start);
 
-                currentScope->put(relName, new Symbol(
-                    relName, 
+                currentScope->put(key, new Symbol(
+                    relAll, 
                     SymbolCategory::RELATION, 
                     "Relação interna", 
                     className->line, 
@@ -779,9 +840,10 @@ internal_rel:
                 ));
             } else {
                 relName = relationC->middle->str;
+                string relAll = relation->sourceCardinality.value() + relationC->middle->str + relation->targetCardinality.value() + " " + className->str;
 
                 currentScope->put(relName, new Symbol(
-                    relName, 
+                    relAll, 
                     SymbolCategory::RELATION, 
                     "Relação interna", 
                     relationC->middle->line, 
@@ -828,8 +890,8 @@ external_rel:
         // A classe de destino é o CLASS_NAME
         relation->targetClass = $7->str;
         
-        relation->sourceCardinality = $4 ? $4->str : "";
-        relation->targetCardinality = $6 ? $6->str : "";
+        relation->sourceCardinality = $4 ? $4->str : "Omitido";
+        relation->targetCardinality = $6 ? $6->str : "Omitido";
 
         relation->lineStart = className->line;
 
@@ -839,9 +901,11 @@ external_rel:
 
         if (relationC->middle == nullptr){
             relName = "Relação externa sem nome";
+            string relAll = $3->str + " " + relation->sourceCardinality.value() + " relação externa sem nome " + relation->targetCardinality.value() + " " + $7->str;
+            string key = relName + to_string($7->line) + ":" + to_string($7->start);
 
-            currentScope->put(relName, new Symbol(
-                relName, 
+            currentScope->put(key, new Symbol(
+                relAll, 
                 SymbolCategory::RELATION, 
                 "Relação externa",
                 className->line, 
@@ -851,9 +915,10 @@ external_rel:
             ));
         } else {
             relName = relationC->middle->str;
+            string relAll = $3->str + " " + relation->sourceCardinality.value() + relationC->middle->str + relation->targetCardinality.value() + " " + $7->str;
 
             currentScope->put(relName, new Symbol(
-                relName, 
+                relAll, 
                 SymbolCategory::RELATION, 
                 "Relação externa",
                 className->line, 
@@ -893,8 +958,8 @@ external_rel:
         relation->targetClass = $7->str;
 
         // Converter as cardinalidades
-        relation->sourceCardinality = $4->str;
-        relation->targetCardinality = $6->str;
+        relation->sourceCardinality = $4 ? $4->str : "Omitido";
+        relation->targetCardinality = $6 ? $6->str : "Omitido";
 
         relation->lineStart = relationName->line;
 
@@ -904,9 +969,11 @@ external_rel:
 
         if (relationC->middle == nullptr){
             relName = "Relação externa sem nome";
+            string relAll = relation->sourceCardinality.value() + " relação externa sem nome " + relation->targetCardinality.value() + " " + $7->str;
+            string key = relName + to_string(relationName->line) + ":" + to_string(relationName->start);
 
-            currentScope->put(relName, new Symbol(
-                relName, 
+            currentScope->put(key, new Symbol(
+                relAll, 
                 SymbolCategory::RELATION, 
                 "Relação externa",
                 relationName->line, 
@@ -916,6 +983,7 @@ external_rel:
             ));
         } else {
             relName = relationC->middle->str;
+            string relAll = relation->sourceCardinality.value() + relationC->middle->str + relation->targetCardinality.value() + " " + $7->str;
 
             currentScope->put(relName, new Symbol(
                 relName, 
@@ -1055,10 +1123,15 @@ int main(int argc, char ** argv)
         {
             delete table;
         }
-
         allScopes.clear();
-        
+
         gerar_relatorio();
+
+        if (root != nullptr && root->package == nullptr) {
+            cout << "Declaração de pacote não encontrada.\n";
+            cout << "Encerrando...\n";
+            return parseResult;
+        }
 
         showTree(root);
 

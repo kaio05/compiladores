@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <unordered_map>
 #include <iostream>
 
@@ -46,8 +47,6 @@ public:
 
     virtual std::string toString() const;
 };
-
-
 
 // ============================================================================
 // Tabela de Símbolos como Tabela de Dispersão Encadeada (Escopos)

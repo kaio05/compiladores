@@ -230,6 +230,11 @@ struct ProgramNode : public Node {
 };
 
 inline void showTree(ProgramNode* root) {
+    if (root == nullptr) {
+        cout << "Não foi possível gerar a árvore sintática.\n\n";
+        return;
+    }
+
     cout << "=================================================================\n\n";
     cout << "ÁRVORE SINTÁTICA\n\n";
     cout << "=================================================================\n\n";
@@ -244,6 +249,7 @@ inline void showTree(ProgramNode* root) {
 
     // Pacote
     cout << "\n📦 PACOTE: " << root->package->name << '\n';
+
 
     // Gensets
     if(!root->package->gensets.empty()) {
@@ -273,8 +279,9 @@ inline void showTree(ProgramNode* root) {
     // Classes
     for(ClassNode* c : root->package->classes) {
         cout << "  📄 CLASSE: " << c->name << " <<"
-        << classStereotypeToString(c->stereotype)
+        << classStereotypeToString(c->stereotype) 
         << ">>";
+
         if(!c->superclasses.empty()) {
             cout << "\n    ➡️  SPECIALIZES: [";
             for(string s: c->superclasses) {
@@ -282,6 +289,7 @@ inline void showTree(ProgramNode* root) {
             }
             cout << "\b\b]\n";
         }
+
         // Relações internas
         if(!c->internalRelations.empty()) {
             for(RelationNode* i : c->internalRelations) {
