@@ -255,8 +255,6 @@ inline void showTree(ProgramNode* root) {
             }
             cout << "\b\b]\n";
         }
-        cout << "\n";
-
         // Relações internas
         if(!c->internalRelations.empty()) {
             for(RelationNode* i : c->internalRelations) {
